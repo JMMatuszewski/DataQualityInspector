@@ -1,5 +1,5 @@
 import pytest
-from missing import count_missing, is_missing, missing_report
+from data_quality_inspector.missing import count_missing, is_missing, missing_report
 
 @pytest.mark.parametrize(
     ("value", "expected"),

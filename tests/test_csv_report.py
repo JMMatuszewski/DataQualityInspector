@@ -1,6 +1,6 @@
 import pytest
 
-from csv_report import report_csv_column
+from data_quality_inspector.csv_report import report_csv_column
 
 
 def test_csv_column(tmp_path):

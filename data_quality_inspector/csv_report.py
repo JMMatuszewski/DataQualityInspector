@@ -2,7 +2,7 @@ import csv
 from collections.abc import Iterable, Iterator
 from pathlib import Path
 
-from missing import missing_report
+from .missing import missing_report
 
 
 def report_csv_column(path: Path, column: str) -> dict[str, int]:
