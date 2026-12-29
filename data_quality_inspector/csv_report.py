@@ -39,6 +39,27 @@ def report_csv_columns(path: Path) -> dict[str, object]:
     return {"rows": rows, "missing": missing}
 
 
+def count_duplicate_rows(path: Path) -> int:
+    """Count rows that repeat an earlier complete parsed row, streaming the file once."""
+    duplicates = 0
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        reader = csv.reader(handle)
+        header = next(reader, None)
+        if header is None:
+            raise ValueError(f"empty CSV file: {path}")
+        if not header:
+            raise ValueError(f"empty header in CSV file: {path}")
+        _check_header(header, path)
+        seen: set[tuple[str, ...]] = set()
+        for row in reader:
+            key = tuple(row)
+            if key in seen:
+                duplicates += 1
+            else:
+                seen.add(key)
+    return duplicates
+
+
 def _check_header(header: list[str], path: Path) -> None:
     """Raise ValueError for blank or duplicate column names."""
     seen: set[str] = set()
