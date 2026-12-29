@@ -60,6 +60,31 @@ def count_duplicate_rows(path: Path) -> int:
     return duplicates
 
 
+def count_duplicate_values(path: Path, column: str) -> int:
+    """Count duplicate occurrences of one exact CSV column's values, streaming once."""
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        reader = csv.reader(handle)
+        header = next(reader, None)
+        if header is None:
+            raise ValueError(f"empty CSV file: {path}")
+        if not header:
+            raise ValueError(f"empty header in CSV file: {path}")
+        _check_header(header, path)
+        if column not in header:
+            raise ValueError(f"column not found in header: {column!r}")
+        index = header.index(column)
+        seen: set[str] = set()
+        duplicates = 0
+        for value in _column_values(reader, index):
+            if is_missing(value):
+                continue
+            if value in seen:
+                duplicates += 1
+            else:
+                seen.add(value)
+    return duplicates
+
+
 def _check_header(header: list[str], path: Path) -> None:
     """Raise ValueError for blank or duplicate column names."""
     seen: set[str] = set()
