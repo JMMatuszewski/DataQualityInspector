@@ -2,7 +2,7 @@ import csv
 from collections.abc import Iterable, Iterator
 from pathlib import Path
 
-from .missing import missing_report
+from .missing import is_missing, missing_report
 
 
 def report_csv_column(path: Path, column: str) -> dict[str, int]:
@@ -16,6 +16,38 @@ def report_csv_column(path: Path, column: str) -> dict[str, int]:
             raise ValueError(f"column not found in header: {column!r}")
         index = header.index(column)
         return missing_report(_column_values(reader, index))
+
+
+def report_csv_columns(path: Path) -> dict[str, object]:
+    """Report row count and per-column missing counts, streaming the file once."""
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        reader = csv.reader(handle)
+        header = next(reader, None)
+        if header is None:
+            raise ValueError(f"empty CSV file: {path}")
+        if not header:
+            raise ValueError(f"empty header in CSV file: {path}")
+        _check_header(header, path)
+        missing: dict[str, int] = dict.fromkeys(header, 0)
+        rows = 0
+        for row in reader:
+            rows += 1
+            for index, name in enumerate(header):
+                value = row[index] if index < len(row) else None
+                if is_missing(value):
+                    missing[name] += 1
+    return {"rows": rows, "missing": missing}
+
+
+def _check_header(header: list[str], path: Path) -> None:
+    """Raise ValueError for blank or duplicate column names."""
+    seen: set[str] = set()
+    for name in header:
+        if name.strip() == "":
+            raise ValueError(f"blank column name in CSV file: {path}")
+        if name in seen:
+            raise ValueError(f"duplicate column name {name!r} in CSV file: {path}")
+        seen.add(name)
 
 
 def _column_values(rows: Iterable[list[str]], index: int) -> Iterator[str | None]:
