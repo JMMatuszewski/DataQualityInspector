@@ -1,7 +1,9 @@
 """Command-line interface for the data quality inspector."""
 
 import argparse
+import csv
 import json
+import sys
 from pathlib import Path
 
 from .csv_report import inspect_csv
@@ -18,10 +20,21 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", type=Path, metavar="PATH", help="write the JSON report to a file")
     args = parser.parse_args(argv)
 
-    report = inspect_csv(args.path, unique_column=args.unique)
+    try:
+        report = inspect_csv(args.path, unique_column=args.unique)
+    except (OSError, ValueError, csv.Error) as error:
+        print(f"Error: {error}", file=sys.stderr)
+        return 1
 
     if args.output is not None:
-        write_json_report(report, args.output)
+        try:
+            write_json_report(report, args.output)
+        except FileExistsError:
+            print(f"Error: {args.output} already exists; not overwritten.", file=sys.stderr)
+            return 1
+        except (OSError, ValueError) as error:
+            print(f"Error: {error}", file=sys.stderr)
+            return 1
     else:
         print(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False))
 
