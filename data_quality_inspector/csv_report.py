@@ -85,6 +85,56 @@ def count_duplicate_values(path: Path, column: str) -> int:
     return duplicates
 
 
+def inspect_csv(path: Path, unique_column: str | None = None) -> dict[str, object]:
+    """Report rows, missing, duplicate rows, and optional uniqueness, streaming once."""
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        reader = csv.reader(handle)
+        header = next(reader, None)
+        if header is None:
+            raise ValueError(f"empty CSV file: {path}")
+        if not header:
+            raise ValueError(f"empty header in CSV file: {path}")
+        _check_header(header, path)
+        if unique_column is not None and unique_column not in header:
+            raise ValueError(f"column not found in header: {unique_column!r}")
+        unique_index = header.index(unique_column) if unique_column is not None else None
+        missing: dict[str, int] = dict.fromkeys(header, 0)
+        seen_rows: set[tuple[str, ...]] = set()
+        seen_values: set[str] = set()
+        rows = 0
+        duplicate_rows = 0
+        duplicate_values = 0
+        for row in reader:
+            rows += 1
+            for index, name in enumerate(header):
+                value = row[index] if index < len(row) else None
+                if is_missing(value):
+                    missing[name] += 1
+            key = tuple(row)
+            if key in seen_rows:
+                duplicate_rows += 1
+            else:
+                seen_rows.add(key)
+            if unique_index is not None:
+                value = row[unique_index] if unique_index < len(row) else None
+                if not is_missing(value):
+                    if value in seen_values:
+                        duplicate_values += 1
+                    else:
+                        seen_values.add(value)
+    report: dict[str, object] = {
+        "rows": rows,
+        "missing": missing,
+        "duplicate_rows": duplicate_rows,
+    }
+    if unique_column is not None:
+        report["uniqueness"] = {
+            "column": unique_column,
+            "duplicate_values": duplicate_values,
+        }
+    return report
+
+
 def _check_header(header: list[str], path: Path) -> None:
     """Raise ValueError for blank or duplicate column names."""
     seen: set[str] = set()
